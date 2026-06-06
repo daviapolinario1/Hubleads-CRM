@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile in the HubLeads CRM system",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "phone": { "type": "string" },
+        "password": { "type": "string" },
+        "storeName": { "type": "string" }
+      },
+      "required": ["id", "name", "email", "role"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "CRM Lead record synchronized from Sheets or created locally",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "storeName": { "type": "string" },
+        "name": { "type": "string" },
+        "link": { "type": "string" },
+        "eventNo": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["Agendada", "Pendente", "Realizada"] },
+        "sheetName": { "type": "string" },
+        "rowIndex": { "type": "number" },
+        "colIndex": { "type": "number" }
+      },
+      "required": ["id", "storeName", "name", "eventNo", "date", "status", "sheetName", "rowIndex", "colIndex"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global or per-instance CRM config parameters",
+      "type": "object",
+      "properties": {
+        "spreadsheetUrl": { "type": "string" },
+        "autoRefreshInterval": { "type": "number" },
+        "lastSyncTime": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Registered workspace users and access roles"
+    },
+    "/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Master list of leads and showroom status"
+    },
+    "/config/global": {
+      "schema": "SystemConfig",
+      "description": "Shared spreadsheet mapping configuration"
+    }
+  }
+}

@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global Safety Net: Default Deny All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // 2. Global Helper Primitives (Pillars 3 & 4)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isVerifiedUser() {
+      // Mandating verified email for standard write operations (except during initial registration)
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'google.com');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+    
+    // Helper to get user's role on database
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserRole(request.auth.uid) == 'admin';
+    }
+
+    // 3. User Profiles Collection Block
+    match /users/{userId} {
+      // Any authenticated user can list/get user summaries
+      allow read: if isSignedIn();
+      
+      // Allow users to create or modify their custom profiles safely
+      allow create: if isSignedIn() && request.auth.uid == userId && (
+        incoming().role == 'user' // prevent self-privilege escalation on register
+      );
+      
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        (request.auth.uid == userId && incoming().role == existing().role) // block updating other people's roles or self-elevating
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    // 4. CRM Leads Collection
+    match /leads/{leadId} {
+      allow read: if isSignedIn();
+      allow create: if isVerifiedUser();
+      allow update: if isVerifiedUser();
+      allow delete: if isAdmin();
+    }
+
+    // 5. App Custom System Configuration
+    match /config/{configId} {
+      allow read: if isSignedIn();
+      allow write: if isVerifiedUser();
+    }
+  }
+}
